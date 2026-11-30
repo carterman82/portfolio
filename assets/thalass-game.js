@@ -127,7 +127,7 @@ export async function createUnderwaterScene(renderer) {
       light.position.set(side * .22, -.55, -.25);
       light.target.position.set(side * .06, -.85, -8);
       light.map = cookie;
-      light.castShadow = true;
+      light.castShadow = renderer.shadowMap.enabled;
       light.shadow.mapSize.set(512, 512);
       light.shadow.bias = -.001;
       light.shadow.normalBias = .025;
@@ -136,8 +136,8 @@ export async function createUnderwaterScene(renderer) {
       lightRig.add(light, light.target); suitLights.push(light);
   }
 
-  // About 35% fewer motes than the previous 1,040-particle field.
-  const count = 680;
+  // Keep the full field on desktop and a lighter scattering on touch devices.
+  const count = renderer.shadowMap.enabled ? 680 : 240;
   const positions = new Float32Array(count * 3);
   let seed = 37;
   const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };

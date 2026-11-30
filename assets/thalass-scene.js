@@ -7,17 +7,17 @@ const canvas = section.querySelector('canvas');
 const copy = section.querySelector('.thalass-copy');
 const descent = section.querySelector('.thalass-descent');
 const motion = matchMedia('(prefers-reduced-motion: reduce)');
+const mobile = matchMedia('(pointer: coarse)').matches;
 const smooth = THREE.MathUtils.smoothstep;
 
 async function start() {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'low-power' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-  renderer.shadowMap.enabled = true;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, mobile ? .85 : 1.5));
+  renderer.shadowMap.enabled = !mobile;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const objects = await createUnderwaterScene(renderer);
   const { scene, camera, world, particles, lightRig, suitLights, drifting } = objects;
   const target = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: true });
-  target.depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
   const water = createWaterPass(target, camera);
   const uniforms = water.uniforms;
   uniforms.reduce.value = motion.matches ? 1 : 0;
@@ -39,6 +39,7 @@ async function start() {
   }, { passive: true });
   stage.addEventListener('pointerleave', () => pointer.set(0, 0));
   function resize() {
+    if (width === stage.clientWidth && height === stage.clientHeight) return;
     width = stage.clientWidth; height = stage.clientHeight;
     renderer.setSize(width, height, false);
     target.setSize(Math.round(width * renderer.getPixelRatio()), Math.round(height * renderer.getPixelRatio()));
@@ -91,7 +92,9 @@ async function start() {
   function tick(now) {
     frame = 0;
     if (!visible || document.hidden || rendererGone) return;
-    draw(now);
+    // Preserve live water and drifting props while leaving headroom for touch
+    // scrolling on phones. Simulation time is measured from rendered frames.
+    if (!mobile || motion.matches || !lastTime || now - lastTime >= 1000 / 30 - 1) draw(now);
     if (!motion.matches) frame = requestAnimationFrame(tick);
   }
   let rendererGone = false;
@@ -105,6 +108,7 @@ async function start() {
   }).observe(section);
   addEventListener('scroll', wake, { passive: true });
   addEventListener('resize', resize, { passive: true });
+  new ResizeObserver(resize).observe(stage);
   document.addEventListener('visibilitychange', () => {
     lastTime = 0;
     if (document.hidden) { cancelAnimationFrame(frame); frame = 0; } else wake();

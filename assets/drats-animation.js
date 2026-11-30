@@ -64,11 +64,13 @@ class DratsAnimation {
     this.tagline = this.section.querySelector('.drats-tagline');
     this.bar = this.section.querySelector('.drats-progress span');
     this.motion = matchMedia('(prefers-reduced-motion: reduce)');
+    this.mobile = matchMedia('(pointer: coarse)').matches;
     this.currentProgress = 0;
     this.pendingFrame = 0;
     this.ready = false;
     // Scroll is the clock; schedule one render only when something changes.
     this.schedule = () => {
+      if (document.hidden) return;
       if (!this.pendingFrame) this.pendingFrame = requestAnimationFrame(() => {
         this.pendingFrame = 0;
         this.update();
@@ -81,8 +83,9 @@ class DratsAnimation {
   }
 
   async init() {
-    this.renderer = new THREE.WebGLRenderer({canvas: this.canvas, alpha: true, antialias: true});
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.renderer = new THREE.WebGLRenderer({canvas: this.canvas, alpha: true,
+      antialias: !this.mobile, powerPreference: this.mobile ? 'low-power' : 'default'});
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.mobile ? 1 : 2));
     this.renderer.setClearColor(0xffffff, 0);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.scene = new THREE.Scene();
@@ -134,6 +137,7 @@ class DratsAnimation {
     this.resize = () => {
       const width = this.canvas.clientWidth;
       const height = this.canvas.clientHeight;
+      this.lastRenderedProgress = undefined;
       // Preserve the approved cover scale/position while rendering to the whole
       // viewport, so flying pawns aren't clipped at the inner poster's edges.
       const poster = this.poster.getBoundingClientRect();
@@ -151,15 +155,18 @@ class DratsAnimation {
     };
     this.resizeObserver = new ResizeObserver(this.resize);
     this.resizeObserver.observe(this.poster);
+    this.resizeObserver.observe(this.canvas);
     window.addEventListener('scroll', this.schedule, {passive: true});
     window.addEventListener('resize', this.resize, {passive: true});
     this.motion.addEventListener('change', this.schedule);
+    document.addEventListener('visibilitychange', this.schedule);
     this.canvas.addEventListener('webglcontextlost', event => {
       event.preventDefault();
       this.section.dataset.state = 'fallback';
     });
     this.canvas.addEventListener('webglcontextrestored', () => {
       this.section.dataset.state = 'ready';
+      this.lastRenderedProgress = undefined;
       this.schedule();
     });
     this.schedule();
@@ -168,6 +175,7 @@ class DratsAnimation {
   update() {
     if (!this.ready) return;
     const rect = this.section.getBoundingClientRect();
+    if (rect.bottom <= 0 || rect.top >= innerHeight) return;
     const stage = this.section.querySelector('.drats-stage');
     const scrollProgress = clamp(-rect.top / Math.max(1, rect.height - stage.clientHeight), 0, 1);
     // Reserve the opening beat for the title crossfade, then play the cover sequence.
@@ -206,7 +214,13 @@ class DratsAnimation {
     this.tagline.style.opacity = String(phase(sceneProgress, .35, .405));
     this.tagline.style.transform = `translateY(${mix(8, 0, phase(sceneProgress, .35, .405))}px) rotate(-5deg)`;
     this.bar.style.transform = `scaleX(${p})`;
-    this.renderer.render(this.scene, this.camera);
+    // The opening titles and final cover hold the same 3D pose for many scroll
+    // events. Only redraw when that pose or the canvas dimensions change.
+    const renderProgress = Math.min(sceneProgress, .405);
+    if (this.lastRenderedProgress !== renderProgress) {
+      this.renderer.render(this.scene, this.camera);
+      this.lastRenderedProgress = renderProgress;
+    }
   }
 }
 

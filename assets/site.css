@@ -12,7 +12,7 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-padding-top: 32px; }
+html { scroll-padding-top: 32px; background: var(--bg); overflow-x: clip; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.65 Inter,Arial,sans-serif; -webkit-font-smoothing: antialiased; }
 a { color: inherit; text-decoration: none; touch-action: manipulation; }
 summary { touch-action: manipulation; }
@@ -22,6 +22,19 @@ a,summary { -webkit-tap-highlight-color: rgba(100,232,225,.18); }
 .wrap { width: min(100% - 96px,1248px); margin-inline: auto; }
 .skip-link { position: fixed; top: 12px; left: 12px; z-index: 20; padding: 12px 20px; background: var(--cyan); color: var(--bg); transform: translateY(-160%); }
 .skip-link:focus { transform: none; }
+
+/* Keep the instruction still and readable while the surrounding scene moves. */
+.scroll-cue { position: absolute; right: max(24px,env(safe-area-inset-right)); bottom: max(24px,env(safe-area-inset-bottom)); z-index: 4; display: none; align-items: center; gap: 16px; margin: 0; padding: 10px 16px; border: 1px solid #ffffff30; border-radius: 999px; background: #0c0d12; color: #f0f2f7; font: 500 12px/1.5 Inter,Arial,sans-serif; pointer-events: none; }
+.scroll-cue span { color: #64e8e1; font-size: 18px; line-height: 1; }
+.drats-stage > .scroll-cue { display: flex; }
+@media (prefers-reduced-motion:no-preference) {
+  [data-animated] > :is(.web-intro-stage,.misc-projects-stage,.experience-intro-stage) > .scroll-cue,
+  .thalass-scroll[data-state='ready'] .scroll-cue { display: flex; }
+}
+@media (max-width:639px) {
+  .scroll-cue { right: max(20px,env(safe-area-inset-right)); bottom: max(20px,env(safe-area-inset-bottom)); gap: 12px; padding: 8px 12px; }
+  .portfolio-intro .intro-chapters { bottom: max(80px,calc(env(safe-area-inset-bottom) + 60px)); }
+}
 
 /* Opening note: its exit gives the first project room to arrive. */
 .portfolio-intro { position: absolute; inset: 0; z-index: 3; isolation: isolate; overflow: hidden; background: #0c0d12; color: #f4f6ff; pointer-events: none; }
@@ -340,7 +353,7 @@ details[open] summary span { transform: rotate(45deg); }
 .contact-email span { color: var(--cyan); }
 .contact-bottom { display: flex; justify-content: space-between; align-items: center; gap: 32px; margin-top: 56px; }
 .social-links { display: flex; gap: 32px; }
-.site-footer { border-top: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 12px; }
+.site-footer { border-top: 1px solid var(--line); background: var(--surface); color: var(--muted); font-size: 12px; overflow: clip; }
 .site-footer>.wrap { min-height: 96px; display: flex; justify-content: space-between; align-items: center; gap: 24px; }
 .site-footer a { padding-block: 12px; }
 .site-footer p { margin: 0; }
@@ -516,4 +529,15 @@ details[open] summary span { transform: rotate(45deg); }
   .drats-about-inner { grid-template-columns: 1fr; gap: 32px; }
   .drats-about-copy { font-size: 15px; }
   .drats-play { width: 100%; }
+}
+
+/* Cover the space revealed as mobile browser chrome retracts. Keep the long
+   scroll tracks in svh so their length stays stable during a swipe. */
+@media (pointer:coarse) {
+  html, body { overscroll-behavior-y: none; }
+  .drats-stage, .thalass-stage,
+  .misc-projects-intro[data-animated] .misc-projects-stage,
+  .experience-intro[data-animated] .experience-intro-stage { height: 100dvh; }
+  .web-intro[data-animated] .web-intro-stage { min-height: 100dvh; }
+  .site-footer { padding-bottom: env(safe-area-inset-bottom,0px); }
 }
